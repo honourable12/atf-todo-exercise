@@ -96,8 +96,8 @@ real deployment — not feature count.
 
 ### Continuous integration
 - `.github/workflows/ci.yml` runs on every push to `main` and on every pull
-  request: install with a frozen lockfile, peer-dependency check, typecheck, lint,
-  test, production build, and a `pnpm audit --prod --audit-level high` gate.
+  request: clean install (`npm ci`), typecheck, lint, test, production build, and
+  an `npm audit --omit=dev --audit-level=high` gate.
 - Actions are pinned to commit SHAs rather than tags, since a tag can be moved.
 - The workflow token is read-only (`permissions: contents: read`) — it checks code
   and never writes to the repository.
@@ -120,7 +120,7 @@ real deployment — not feature count.
 | API | tRPC v11 over a Hono server, end-to-end typed from server to client |
 | Database | Postgres, accessed with Drizzle ORM |
 | Auth | Email + password, bcrypt hashes, signed JWT in an httpOnly cookie |
-| Hosting | Managed container hosting with Postgres and HTTPS |
+| Hosting | Vercel (static SPA + serverless Hono API) + Neon Postgres |
 
 **Security notes**
 - Passwords are hashed with bcrypt (cost 10) and never stored or logged in plain
@@ -140,12 +140,12 @@ real deployment — not feature count.
 
 ## Running it locally
 
-**Prerequisites:** Node.js 20+, pnpm 9+, and a Postgres database you can reach
+**Prerequisites:** Node.js 22+, npm 10+, and a Postgres database you can reach
 (local Postgres, Neon, Supabase, or any managed instance).
 
 ```bash
 # 1. Install dependencies
-pnpm install
+npm install
 
 # 2. Point the app at your database and give it a signing key.
 #    Create a .env file in the project root (it is gitignored):
@@ -155,11 +155,11 @@ JWT_SECRET=replace-with-a-long-random-string
 ENV
 
 # 3. Create the tables
-pnpm db:generate
-pnpm db:migrate
+npm run db:generate
+npm run db:migrate
 
 # 4. Run it
-pnpm dev
+npm run dev
 ```
 
 The app is then at **http://localhost:3000** (the Vite dev server; the API runs on
@@ -168,11 +168,11 @@ port 3001 and is proxied).
 ### Other commands
 
 ```bash
-pnpm test        # vitest — server-side business logic and ownership isolation
-pnpm typecheck   # tsc --noEmit
-pnpm lint        # oxlint, type-aware
-pnpm build       # production build (client + server)
-pnpm start       # run the production build
+npm test            # vitest — server-side business logic and ownership isolation
+npm run typecheck   # tsc --noEmit
+npm run lint        # oxlint, type-aware
+npm run build       # production build (client + server)
+npm start           # run the production build
 ```
 
 ### Environment variables
@@ -180,14 +180,34 @@ pnpm start       # run the production build
 | Variable | Required | What it is |
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres connection string |
-| `JWT_SECRET` | yes | Key used to sign session cookies — use a long random value |
+| `DB_DRIVER` | no | `tcp` (default) or `http` (Neon serverless HTTPS, recommended on Vercel) |
+| `JWT_SECRET` | yes | Key used to sign session cookies — use a long random value (16+ chars in prod) |
 | `PORT` | no | API port, defaults to 3001 |
+
+---
+
+## Deploying to Vercel + Neon
+
+1. **Create a Neon database** (directly in Neon or via the Vercel Marketplace) and copy the connection string.
+2. **Run migrations** against Neon (over TCP):
+   ```bash
+   DATABASE_URL="postgresql://..." npm run db:migrate
+   ```
+   Optionally seed the judge test account:
+   ```bash
+   DATABASE_URL="postgresql://..." npx tsx scripts/seed-demo.ts
+   ```
+3. **Import the repo in Vercel** (`vercel.json` is preconfigured to build `dist/public` and route `/api/*` and `/trpc/*` to `api/index.ts`).
+4. **Set environment variables** in Vercel Project Settings:
+   - `DATABASE_URL`: your Neon Postgres connection string
+   - `DB_DRIVER`: `http`
+   - `JWT_SECRET`: a long random secret (at least 16 characters)
 
 ---
 
 ## Tests
 
-`pnpm test` runs 129 tests. The ones that matter most for this brief:
+`npm test` runs 129 tests. The ones that matter most for this brief:
 
 - **Ownership isolation** — that every list and item procedure passes the caller's
   id down to the data layer, that another user's row comes back as `NOT_FOUND`
@@ -223,7 +243,7 @@ flagged overdue).
 > **This account exists in the development database only.** The published app has
 > its own database, and dev rows never migrate to it. After publishing, sign up on
 > the live URL with the same credentials and recreate the list — or run
-> `pnpm tsx scripts/seed-demo.ts` against the production `DATABASE_URL`.
+> `npx tsx scripts/seed-demo.ts` against the production `DATABASE_URL`.
 
 ---
 
@@ -239,61 +259,6 @@ response with a 4xx status fails immediately, while 5xx and network errors still
 retry twice. The "List not found" state is now immediate.
 
 ---
-
-## Known issues and deliberate omissions
-
-- **No password reset by email.** The platform this is deployed on has no
-  outbound email capability, so a "forgot password" link would be a button that
-  cannot work. It is left out rather than faked. A user who forgets their password
-  currently has no self-service recovery.
-- **No Google/GitHub sign-in.** Same reason as above for the OAuth callback
-  plumbing; email + password covers the brief.
-- **No email verification.** Anyone can sign up with an address they do not own.
-  For a to-do app with no sharing, the blast radius is limited to that user's own
-  data.
-- **No rate limiting on login.** A determined attacker could attempt passwords
-  without throttling. A production deployment should add per-IP and per-account
-  limits.
-- **No sharing or collaboration.** Lists are strictly private to their owner, by
-  design — the brief requires isolation, and sharing would need a permission model
-  that is out of scope here.
-- **Drag-and-drop does not work on a touchscreen.** HTML5 drag events do not fire
-  on touch devices; the up/down arrow buttons are the mobile and keyboard path to
-  the same reorder, and they are always visible.
-- **Reordering is not offered in the Done view** — see the Reordering section.
-- **The native date-picker popup follows the OS/browser, not the app theme.** The
-  date *input* is themed correctly (`color-scheme: dark` is set on `<html>`, so the
-  field itself is dark with light text), but the calendar panel that opens is drawn
-  by the browser. Chrome and Safari honour `color-scheme` and render it dark; some
-  browsers and headless Chromium always draw it light. This is a browser widget, not
-  app CSS, and cannot be restyled without replacing it with a custom calendar.
-- **Still not built:** sharing a list with another user, and password reset by
-  email (see above). Dark mode and CI are now in place.
-
----
-
-## Repository and submission
-
-The repository is a plain git repo with a single clean history. `node_modules/`,
-`dist/`, `.env` and any `*.pem` / `*.key` are gitignored — verified with
-`git ls-files`, which lists no build output and no secrets. `.env.example` is
-committed with placeholders only.
-
-### Create the GitHub repo and push
-
-```bash
-# from the project root
-git init -b main          # already initialised; skip if .git exists
-git add -A
-git commit -m "ATF To-Do: auth, owner-scoped lists and items, due dates, reorder, filters, dark mode, CI"
-
-# create the remote (needs the GitHub CLI, `gh auth login` first)
-gh repo create atf-todo --public --source=. --remote=origin --push
-
-# or, without gh: create an empty repo on github.com, then
-git remote add origin git@github.com:<your-username>/atf-todo.git
-git push -u origin main
-```
 
 ### Sharing with the judges
 
