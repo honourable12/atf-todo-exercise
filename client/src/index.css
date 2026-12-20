@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Tailwind v4 is CSS-first: no tailwind.config / postcss / autoprefixer.
+   Dark mode is class-based (add `dark` on <html>/<body>); shadcn/ui token set. */
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem;
+  /* Warm paper, deep teal, amber accent — deliberately not the stock slate. */
+  --background: hsl(40 30% 97%);
+  --foreground: hsl(220 20% 14%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(220 20% 14%);
+  --primary: hsl(174 62% 28%);
+  --primary-foreground: hsl(40 40% 98%);
+  --secondary: hsl(40 20% 93%);
+  --secondary-foreground: hsl(220 20% 18%);
+  --muted: hsl(40 18% 93%);
+  --muted-foreground: hsl(220 10% 44%);
+  --accent: hsl(32 90% 52%);
+  --accent-foreground: hsl(30 60% 12%);
+  --destructive: hsl(2 68% 48%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --border: hsl(38 20% 87%);
+  --input: hsl(38 20% 84%);
+  --ring: hsl(174 62% 34%);
+}
+
+.dark {
+  --background: hsl(200 18% 9%);
+  --foreground: hsl(40 25% 94%);
+  --card: hsl(200 16% 13%);
+  --card-foreground: hsl(40 25% 94%);
+  --primary: hsl(172 55% 45%);
+  --primary-foreground: hsl(200 30% 8%);
+  --secondary: hsl(200 14% 19%);
+  --secondary-foreground: hsl(40 25% 94%);
+  --muted: hsl(200 14% 19%);
+  --muted-foreground: hsl(200 10% 65%);
+  --accent: hsl(32 88% 58%);
+  --accent-foreground: hsl(30 60% 10%);
+  --destructive: hsl(2 62% 52%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --border: hsl(200 12% 24%);
+  --input: hsl(200 12% 26%);
+  --ring: hsl(172 55% 45%);
+}
+
+/* Map design tokens to Tailwind's theme so utilities (bg-primary, border-border,
+   rounded-lg, …) resolve. @theme inline references the vars above unwrapped. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
+}
